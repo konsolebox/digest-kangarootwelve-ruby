@@ -78,7 +78,6 @@ require 'rake/testtask'
 
 Rake::TestTask.new(:test => :compile_lazy) do |t|
   t.test_files = FileList['test/test.rb']
-  t.verbose = true
 end
 
 # default
