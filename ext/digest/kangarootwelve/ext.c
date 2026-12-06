@@ -56,6 +56,9 @@ static ID _id_metadata;
 static ID _id_name;
 static ID _id_new;
 static ID _id_n;
+#ifdef HAVE_RB_DIGEST_MAKE_METADATA
+static ID _id_own_metadata;
+#endif
 static ID _id_unpack;
 
 static VALUE _Digest;
@@ -67,6 +70,14 @@ typedef struct {
 	KangarooTwelve_Instance instance;
 	VALUE customization;
 } kangarootwelve_context_t;
+
+#ifdef HAVE_RB_DIGEST_MAKE_METADATA
+static const rb_data_type_t digest_kangarootwelve_metadata_data_type = {
+	.wrap_struct_name = "Digest::KangarooTwelve::Metadata",
+	.function = { .dmark = NULL, .dfree = RUBY_TYPED_DEFAULT_FREE, },
+	.flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+#endif
 
 #define KT_CONTEXT kangarootwelve_context_t
 #define KT_CONTEXT_PTR(void_ctx_ptr) ((KT_CONTEXT *) void_ctx_ptr)
@@ -279,8 +290,13 @@ static VALUE implement(VALUE name, VALUE digest_length, VALUE customization)
 				_Digest_KangarooTwelve_Impl);
 	}
 
+#ifdef HAVE_RB_DIGEST_MAKE_METADATA
+	metadata_obj = TypedData_Make_Struct(_Digest_KangarooTwelve_Metadata,
+			rb_digest_metadata_t, &digest_kangarootwelve_metadata_data_type, metadata);
+#else
 	metadata_obj = Data_Make_Struct(_Digest_KangarooTwelve_Metadata, rb_digest_metadata_t, 0, -1,
 			metadata);
+#endif
 
 	metadata->api_version = RUBY_DIGEST_API_VERSION;
 	metadata->digest_len = digest_length_int;
@@ -290,7 +306,12 @@ static VALUE implement(VALUE name, VALUE digest_length, VALUE customization)
 	metadata->update_func = kangarootwelve_update;
 	metadata->finish_func = kangarootwelve_finish;
 
+#ifdef HAVE_RB_DIGEST_MAKE_METADATA
+	rb_ivar_set(impl_class, _id_metadata, rb_digest_make_metadata(metadata));
+	rb_ivar_set(impl_class, _id_own_metadata, metadata_obj);
+#else
 	rb_ivar_set(impl_class, _id_metadata, metadata_obj);
+#endif
 	rb_ivar_set(impl_class, _id_digest_length, INT2FIX(digest_length_int));
 	rb_ivar_set(impl_class, _id_block_length, INT2FIX(KT_BLOCK_LENGTH));
 	rb_ivar_set(impl_class, _id_customization, customization);
@@ -467,8 +488,14 @@ static VALUE _Digest_KangarooTwelve_Impl_singleton_new(VALUE self)
 	if (self == _Digest_KangarooTwelve_Impl)
 		rb_raise(rb_eRuntimeError, "Digest::KangarooTwelve::Impl is an abstract class.");
 
-	if (rb_ivar_defined(self, _id_metadata) == Qfalse ||
-			rb_obj_class(rb_ivar_get(self, _id_metadata)) != _Digest_KangarooTwelve_Metadata)
+#ifdef HAVE_RB_DIGEST_MAKE_METADATA
+	ID own_metadata_id = _id_own_metadata;
+#else
+	ID own_metadata_id = _id_metadata;
+#endif
+
+	if (rb_ivar_defined(self, own_metadata_id) == Qfalse ||
+			rb_obj_class(rb_ivar_get(self, own_metadata_id)) != _Digest_KangarooTwelve_Metadata)
 		rb_raise(rb_eRuntimeError, "Metadata not set or invalid.  Please do not manually inherit "
 				"KangarooTwelve.");
 
@@ -616,6 +643,9 @@ void Init_kangarootwelve(void)
 	DEFINE_ID(name)
 	DEFINE_ID(new)
 	DEFINE_ID(n)
+#ifdef HAVE_RB_DIGEST_MAKE_METADATA
+	DEFINE_ID(own_metadata)
+#endif
 	DEFINE_ID(unpack)
 
 	rb_require("digest");
