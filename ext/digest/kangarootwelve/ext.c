@@ -147,7 +147,7 @@ static int kangarootwelve_init(void *ctx)
 
 	KT_CONTEXT_PTR(ctx)->customization = customization;
 
-	if (KangarooTwelve_Initialize(&KT_CONTEXT_PTR(ctx)->instance, digest_length_int) != 0)
+	if (KangarooTwelve_Initialize(&KT_CONTEXT_PTR(ctx)->instance, 128, digest_length_int) != 0)
 		rb_raise(rb_eRuntimeError, "Failed to initialize hash data instance.");
 
 	return 1;
