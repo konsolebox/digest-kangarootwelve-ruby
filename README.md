@@ -4,7 +4,7 @@ This gem is an implementation of KangarooTwelve for Ruby that works on top of
 the `Digest::Base` class.
 
 It can be configured to produce outputs with different digest lengths, and can
-be initilized with different customization strings.
+be initialized with different customization strings.
 
 To know more about the KangarooTwelve algorithm, visit
 https://keccak.team/kangarootwelve.html.
