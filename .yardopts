@@ -1,0 +1,2 @@
+lib/**/*.rb
+ext/digest/kangarootwelve/ext.c

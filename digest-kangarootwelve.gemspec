@@ -21,6 +21,7 @@ Gem::Specification.new do |spec|
   spec.required_ruby_version = ">= 2.2"
 
   spec.files = %w[
+    .yardopts
     Gemfile
     LICENSE
     README.md
@@ -44,4 +45,6 @@ Gem::Specification.new do |spec|
   spec.add_development_dependency "nokogiri"
 
   spec.extensions = %w[ext/digest/kangarootwelve/extconf.rb]
+
+  spec.rdoc_options += ["--exclude", "Makefile|XKCP|targets"]
 end
