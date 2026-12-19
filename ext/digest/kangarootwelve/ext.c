@@ -331,13 +331,13 @@ static VALUE implement(VALUE name, VALUE digest_length, VALUE customization)
  *
  * Example:
  *
- * <tt>Digest::KangarooTwelve[32].new.update("one").update("two").digest</tt>
+ *     Digest::KangarooTwelve[32].new.update("one").update("two").digest
  *
  * The implementation classes can also be used to directly produce hashes.
  *
  * Example:
  *
- * <tt>Digest::KangarooTwelve[32].hexdigest("1234")</tt>
+ *     Digest::KangarooTwelve[32].hexdigest("1234")
  *
  * The produced implementation classes and their instances can be used just like
  * any other classes and instances in the Digest namespace that's based on
