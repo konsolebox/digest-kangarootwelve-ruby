@@ -470,7 +470,7 @@ static VALUE _Digest_KangarooTwelve_singleton_implement_simple(VALUE self, VALUE
 }
 
 /*
- * Document-class: Digest::KangarooTwelve::Impl
+ * Document-class: Digest::KangarooTwelve::Impl < Digest::Base
  *
  * This is the base class for KangarooTwelve's implementation classes,
  * and it adds additional class methods and instance methods to the methods
@@ -649,12 +649,28 @@ void Init_kangarootwelve(void)
 	DEFINE_ID(unpack)
 
 	rb_require("digest");
-	_Digest = rb_path2class("Digest");
+
+	/*
+	 * Document-module: Digest
+	 */
 
 	#if 0
-	/* Tell RDoc about Digest since it doesn't recognize rb_path2class. */
 	_Digest = rb_define_module("Digest");
 	#endif
+
+	_Digest = rb_path2class("Digest");
+
+	/*
+	 * Document-class: Digest::Base < Digest::Class
+	 */
+
+	VALUE _Digest_Base;
+
+	#if 0
+	_Digest_Base = rb_define_class_under(_Digest, "Base", rb_path2class("Digest::Class"));
+	#endif
+
+	_Digest_Base = rb_path2class("Digest::Base");
 
 	/*
 	 * Document-module: Digest::KangarooTwelve
@@ -691,11 +707,11 @@ void Init_kangarootwelve(void)
 			INT2FIX(KT_DEFAULT_DIGEST_LENGTH));
 
 	/*
-	 * Document-class: Digest::KangarooTwelve::Impl
+	 * Document-class: Digest::KangarooTwelve::Impl < Digest::Base
 	 */
 
 	_Digest_KangarooTwelve_Impl = rb_define_class_under(_Digest_KangarooTwelve, "Impl",
-			rb_path2class("Digest::Base"));
+			_Digest_Base);
 
 	rb_define_singleton_method(_Digest_KangarooTwelve_Impl, "new",
 			_Digest_KangarooTwelve_Impl_singleton_new, 0);
