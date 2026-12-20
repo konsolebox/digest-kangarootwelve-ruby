@@ -691,8 +691,6 @@ void Init_kangarootwelve(void)
 	 * 8192 bytes
 	 */
 
-	/* 8192 bytes */
-
 	rb_define_const(_Digest_KangarooTwelve, "BLOCK_LENGTH", INT2FIX(KT_BLOCK_LENGTH));
 
 	/*
@@ -700,8 +698,6 @@ void Init_kangarootwelve(void)
 	 *
 	 * 64 bytes (512 bits)
 	 */
-
-	/* 64 bytes (512 bits) */
 
 	rb_define_const(_Digest_KangarooTwelve, "DEFAULT_DIGEST_LENGTH",
 			INT2FIX(KT_DEFAULT_DIGEST_LENGTH));
