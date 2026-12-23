@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021 konsolebox
+ * Copyright (c) 2017-2026 konsolebox
  *
  * MIT License
  *
