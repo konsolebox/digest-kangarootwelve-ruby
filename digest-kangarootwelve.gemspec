@@ -38,12 +38,6 @@ Gem::Specification.new do |spec|
   spec.test_files    = ["test/test.rb"]
   spec.require_paths = ["lib"]
 
-  spec.add_development_dependency "rake"
-  spec.add_development_dependency "rake-compiler", "~> 1.2", ">= 1.2.3"
-  spec.add_development_dependency "minitest", "~> 5.8"
-  spec.add_development_dependency "nori"
-  spec.add_development_dependency "nokogiri"
-
   spec.extensions = %w[ext/digest/kangarootwelve/extconf.rb]
 
   spec.rdoc_options += ["--exclude", "Makefile|XKCP|targets"]
