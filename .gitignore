@@ -1,4 +1,6 @@
+.ruby-version
 Gemfile.lock
+LICENSE.XKCP
 bin
 build_info
 cache
@@ -15,5 +17,6 @@ var
 vendor
 *.a
 *.la
+*.log
 *.o
 *.so
