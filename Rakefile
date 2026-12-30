@@ -4,9 +4,12 @@ require 'bundler/gem_tasks'
 
 # clean
 
+DLEXT = RbConfig::CONFIG['DLEXT'] or raise "DLEXT undefined."
+
 CLEAN.include "ext/digest/kangarootwelve/Makefile"
 CLEAN.include "ext/digest/kangarootwelve/**/*.o"
-CLEAN.include "ext/digest/kangarootwelve/**/*.so"
+CLEAN.include "ext/digest/kangarootwelve/**/*.#{DLEXT}"
+CLEAN.include "lib/digest/kangarootwelve.#{DLEXT}"
 
 # clobber
 
@@ -68,7 +71,7 @@ task :compile_lazy do
   Rake::Task[:compile].invoke
 end.instance_eval do
   def needed?
-    !File.exist?("lib/digest/kangarootwelve.so")
+    !File.exist?("lib/digest/kangarootwelve.#{DLEXT}")
   end
 end
 
@@ -76,7 +79,7 @@ end
 
 require 'rake/testtask'
 
-Rake::TestTask.new(:test => :compile_lazy) do |t|
+Rake::TestTask.new(:test => :compile) do |t|
   t.test_files = FileList['test/test.rb']
 end
 
