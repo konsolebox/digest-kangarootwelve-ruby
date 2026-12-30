@@ -1,0 +1,46 @@
+plugins:
+  - rubocop-rake
+
+AllCops:
+  TargetRubyVersion: 2.2
+  NewCops: enable
+  Exclude:
+    - 'XKCP/**/*'
+    - 'ext/digest/kangarootwelve/{XKCP,targets}/**/*'
+    - 'pkg/**/*'
+    - 'tmp/**/*'
+    - 'vendor/**/*'
+
+Layout/AccessModifierIndentation:
+  EnforcedStyle: outdent
+Layout/EmptyLineAfterGuardClause:
+  Enabled: false
+Layout/EmptyLinesAroundAccessModifier:
+  EnforcedStyle: only_before
+Layout/HashAlignment:
+  EnforcedHashRocketStyle: table
+Layout/LineLength:
+  Max: 100
+Layout/MultilineMethodCallIndentation:
+  EnforcedStyle: indented_relative_to_receiver
+Layout/SpaceBeforeBlockBraces:
+  EnforcedStyle: no_space
+Metrics:
+  Enabled: false
+Naming/HeredocDelimiterNaming:
+  Enabled: false
+Style/MultilineBlockChain:
+  Enabled: false
+Style/MultilineTernaryOperator:
+  Enabled: false
+Style/GlobalVars:
+  Enabled: false
+Style/GuardClause:
+  Enabled: false
+Style/Documentation:
+  Include:
+    - 'lib/**/*.rb'
+Style/Next:
+  Enabled: false
+Style/StringConcatenation:
+  Mode: conservative

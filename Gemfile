@@ -6,4 +6,7 @@ group :development do
   gem 'nokogiri'
   gem 'rake'
   gem 'rake-compiler', '~> 1.2', '>= 1.2.3'
+  gem 'rubocop'
+  gem 'rubocop-minitest'
+  gem 'rubocop-rake'
 end

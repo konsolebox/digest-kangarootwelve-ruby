@@ -1,0 +1,11 @@
+inherit_from: ../.rubocop.yml
+
+plugins:
+  - rubocop-minitest
+
+Layout/LineLength:
+  Enabled: false
+Metrics/BlockLength:
+  Enabled: false
+Minitest/EmptyLineBeforeAssertionMethods:
+  Enabled: false
