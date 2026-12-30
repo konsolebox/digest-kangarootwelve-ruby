@@ -28,7 +28,7 @@ Gem::Specification.new do |spec|
     Rakefile
     digest-kangarootwelve.gemspec
     lib/digest/kangarootwelve/version.rb
-    rakelib/alt-install-task.rake
+    rakelib/alt_install_task.rake
     test/test.rb
   ]
   spec.files += Find.find("ext").to_a
