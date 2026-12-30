@@ -485,13 +485,15 @@ static VALUE _Digest_KangarooTwelve_singleton_implement_simple(VALUE self, VALUE
  */
 static VALUE _Digest_KangarooTwelve_Impl_singleton_new(VALUE self)
 {
+	ID own_metadata_id;
+
 	if (self == _Digest_KangarooTwelve_Impl)
 		rb_raise(rb_eRuntimeError, "Digest::KangarooTwelve::Impl is an abstract class.");
 
 #ifdef HAVE_RB_DIGEST_MAKE_METADATA
-	ID own_metadata_id = _id_own_metadata;
+	own_metadata_id = _id_own_metadata;
 #else
-	ID own_metadata_id = _id_metadata;
+	own_metadata_id = _id_metadata;
 #endif
 
 	if (rb_ivar_defined(self, own_metadata_id) == Qfalse ||
@@ -626,6 +628,8 @@ static VALUE _Digest_KangarooTwelve_Impl_inspect(VALUE self)
 
 void Init_kangarootwelve(void)
 {
+	VALUE _Digest_Base;
+
 	#define DEFINE_ID(x) _id_##x = rb_intern_const(#x);
 
 	DEFINE_ID(auto)
@@ -663,8 +667,6 @@ void Init_kangarootwelve(void)
 	/*
 	 * Document-class: Digest::Base < Digest::Class
 	 */
-
-	VALUE _Digest_Base;
 
 	#if 0
 	_Digest_Base = rb_define_class_under(_Digest, "Base", rb_path2class("Digest::Class"));
