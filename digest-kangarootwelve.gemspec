@@ -35,7 +35,6 @@ Gem::Specification.new do |spec|
   spec.files += ["LICENSE.XKCP"] if File.exist? "LICENSE.XKCP"
 
   spec.executables   = []
-  spec.test_files    = ["test/test.rb"]
   spec.require_paths = ["lib"]
 
   spec.extensions = %w[ext/digest/kangarootwelve/extconf.rb]
