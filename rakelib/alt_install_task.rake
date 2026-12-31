@@ -1,4 +1,5 @@
 require 'singleton'
+require 'rake/tasklib'
 
 # Provides an alternate implementation of 'install' and 'install:local'.
 #

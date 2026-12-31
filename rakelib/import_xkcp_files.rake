@@ -1,7 +1,8 @@
-require 'singleton'
 require 'fileutils'
-require 'pathname'
 require 'json'
+require 'pathname'
+require 'rake/tasklib'
+require 'singleton'
 
 autoload :Nokogiri, 'nokogiri'
 
