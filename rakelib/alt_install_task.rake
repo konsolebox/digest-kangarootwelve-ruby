@@ -18,12 +18,12 @@ class AltInstallTask < Rake::TaskLib
 
     def comment
       comment = "Build and install #{gem_name} into system gems"
-      comment += " without network access" if name.to_s == "install:local"
+      comment += ' without network access' if name.to_s == 'install:local'
       comment
     end
 
     def full_comment
-      comment + "."
+      comment + '.'
     end
   end
 
@@ -31,28 +31,29 @@ class AltInstallTask < Rake::TaskLib
   include GemName
 
   def initialize
+    super
     define
   end
 
   def define
-    [:install, :"install:local"].each do |name|
+    %i[install install:local].each do |name|
       task(name).clear.enhance([:build]){ |task| execute_task(task) }
-          .singleton_class.prepend(TaskComment)
+        .singleton_class.prepend(TaskComment)
     end
   end
 
 private
   def pkg_dir
-    @pkg_dir ||= File.join(Bundler::GemHelper.instance.base, "pkg")
+    @pkg_dir ||= File.join(Bundler::GemHelper.instance.base, 'pkg')
   end
 
   def execute_task(task)
     built_gem = File.join(pkg_dir, gem_name)
     raise "Gem '#{built_gem}' unexpectedly doesn't exist." unless File.exist? built_gem
-    gem_command = (ENV["GEM_COMMAND"].shellsplit rescue nil) || ["gem"]
-    opts = ARGV.select{ |e| e =~ /\A--?/ }
-    opts.unshift "--local" if task.name.to_s == "install:local"
-    Process.wait spawn(*gem_command, "install", built_gem, *opts)
+    gem_command = ENV.fetch('GEM_COMMAND', 'gem').shellsplit
+    opts = ARGV.grep(/\A--?/)
+    opts.unshift '--local' if task.name.to_s == 'install:local'
+    Process.wait spawn(*gem_command, 'install', built_gem, *opts)
   end
 end
 

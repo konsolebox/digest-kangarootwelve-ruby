@@ -4,42 +4,42 @@ require 'bundler/gem_tasks'
 
 # clean
 
-DLEXT = RbConfig::CONFIG['DLEXT'] or raise "DLEXT undefined."
+DLEXT = RbConfig::CONFIG['DLEXT'] or raise 'DLEXT undefined.'
 
-CLEAN.include "ext/digest/kangarootwelve/Makefile"
-CLEAN.include "ext/digest/kangarootwelve/**/*.o"
+CLEAN.include 'ext/digest/kangarootwelve/Makefile'
+CLEAN.include 'ext/digest/kangarootwelve/**/*.o'
 CLEAN.include "ext/digest/kangarootwelve/**/*.#{DLEXT}"
 CLEAN.include "lib/digest/kangarootwelve.#{DLEXT}"
 
 # clobber
 
-if File.exist?(".git")
-  CLOBBER.include "LICENSE.XKCP"
-  CLOBBER.include "ext/digest/kangarootwelve/XKCP"
-  CLOBBER.include "ext/digest/kangarootwelve/targets"
+if File.exist?('.git')
+  CLOBBER.include 'LICENSE.XKCP'
+  CLOBBER.include 'ext/digest/kangarootwelve/XKCP'
+  CLOBBER.include 'ext/digest/kangarootwelve/targets'
 end
 
 # initialize_xkcp
 
-desc "Initialize and update XKCP submodule"
-task :initialize_xkcp => ".git" do |t|
-  puts "Initializing and updating XKCP submodule."
-  system "git submodule init && git submodule update -f"
+desc 'Initialize and update XKCP submodule'
+task initialize_xkcp: '.git' do |_t|
+  puts 'Initializing and updating XKCP submodule.'
+  system 'git submodule init && git submodule update -f'
 end
 
-file "XKCP/Makefile.build" => :initialize_xkcp
-file "XKCP/README.markdown" => :initialize_xkcp
+file 'XKCP/Makefile.build' => :initialize_xkcp
+file 'XKCP/README.markdown' => :initialize_xkcp
 
 # import_xkcp_license
 
 task :import_xkcp_license do
-  Rake::Task["XKCP/LICENSE"].invoke
-  puts "Importing XKCP/LICENSE as LICENSE.XKCP."
-  File.binwrite("LICENSE.XKCP", File.binread("XKCP/LICENSE"))
+  Rake::Task['XKCP/LICENSE'].invoke
+  puts 'Importing XKCP/LICENSE as LICENSE.XKCP.'
+  File.binwrite('LICENSE.XKCP', File.binread('XKCP/LICENSE'))
 end.instance_eval do
   def needed?
-    !File.exist?("LICENSE.XKCP") || File.exist?("XKCP/LICENSE") &&
-        File.mtime("LICENSE.XKCP") < File.mtime("XKCP/LICENSE")
+    !File.exist?('LICENSE.XKCP') || (File.exist?('XKCP/LICENSE') &&
+      File.mtime('LICENSE.XKCP') < File.mtime('XKCP/LICENSE'))
   end
 end
 
@@ -79,12 +79,12 @@ end
 
 require 'rake/testtask'
 
-Rake::TestTask.new(:test => :compile) do |t|
+Rake::TestTask.new(test: :compile) do |t|
   t.test_files = FileList['test/test.rb']
 end
 
 # default
 
-task :default => [:compile, :test]
+task default: %i[compile test]
 
 # Run `rake --tasks` or `rake --tasks --all` for a list of tasks.

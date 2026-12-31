@@ -1,25 +1,21 @@
-# coding: utf-8
-
-lib = File.expand_path("../lib", __FILE__)
+lib = File.expand_path('lib', __dir__)
 $LOAD_PATH.unshift(lib) unless $LOAD_PATH.include?(lib)
 require 'digest/kangarootwelve/version'
 require 'find'
 
 Gem::Specification.new do |spec|
-  spec.name          = "digest-kangarootwelve"
-  spec.version       = Digest::KangarooTwelve::VERSION
-  spec.authors       = ["konsolebox"]
-  spec.email         = ["konsolebox@gmail.com"]
-  spec.summary       = "KangarooTwelve for Ruby"
-  spec.description   = "A KangarooTwelve library that utilizes the XKCP package and can be " \
-                       "optionally optimized during compile-time based on a target. It produces " \
-                       "implementation classes that work on top of Digest::Base and conform " \
-                       "with how Digest classes work."
-  spec.homepage      = "https://github.com/konsolebox/digest-kangarootwelve-ruby"
-  spec.license       = "MIT"
-
-  spec.required_ruby_version = ">= 2.2"
-
+  spec.name         = 'digest-kangarootwelve'
+  spec.version      = Digest::KangarooTwelve::VERSION
+  spec.authors      = ['konsolebox']
+  spec.email        = ['konsolebox@gmail.com']
+  spec.summary      = 'KangarooTwelve for Ruby'
+  spec.description  = 'A KangarooTwelve library that utilizes the XKCP package and can be ' \
+                      'optionally optimized during compile-time based on a target. It produces ' \
+                      'implementation classes that work on top of Digest::Base and conform ' \
+                      'with how Digest classes work.'
+  spec.homepage     = 'https://github.com/konsolebox/digest-kangarootwelve-ruby'
+  spec.license      = 'MIT'
+  spec.required_ruby_version = '>= 2.2'
   spec.files = %w[
     .yardopts
     Gemfile
@@ -31,13 +27,10 @@ Gem::Specification.new do |spec|
     rakelib/alt_install_task.rake
     test/test.rb
   ]
-  spec.files += Find.find("ext").to_a
-  spec.files += ["LICENSE.XKCP"] if File.exist? "LICENSE.XKCP"
-
+  spec.files += Find.find('ext').to_a
+  spec.files += ['LICENSE.XKCP'] if File.exist? 'LICENSE.XKCP'
   spec.executables   = []
-  spec.require_paths = ["lib"]
-
+  spec.require_paths = ['lib']
   spec.extensions = %w[ext/digest/kangarootwelve/extconf.rb]
-
-  spec.rdoc_options += ["--exclude", "Makefile|XKCP|targets"]
+  spec.rdoc_options += ['--exclude', 'Makefile|XKCP|targets']
 end
