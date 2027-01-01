@@ -32,7 +32,7 @@ static void hex_encode_str_implied(const unsigned char *src, size_t len, unsigne
  *
  * Length of `dest[]` is implied to be calculated with calc_hex_decoded_str_length.
  *
- * Returns nonzero is successful.
+ * Returns nonzero if successful.
  */
 static int hex_decode_str_implied(const unsigned char *src, size_t len, unsigned char *dest)
 {
