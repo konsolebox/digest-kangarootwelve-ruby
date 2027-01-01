@@ -5,7 +5,7 @@ group :development, :test do
   gem 'minitest', '>= 5.8', '< 7.0'
   gem 'nokogiri'
   gem 'rake'
-  gem 'rake-compiler', '~> 1.2', '>= 1.2.3'
+  gem 'rake-compiler'
 end
 
 group :development do
