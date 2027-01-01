@@ -29,9 +29,13 @@
 #include "KangarooTwelve.h"
 #include "utils.h"
 
+#define KT_CHUNK_SIZE 8192
 #define KT_DEFAULT_DIGEST_LENGTH 64 /* 512 bits */
-#define KT_BLOCK_LENGTH 8192 /* chunkSize */
+#define KT_DEFAULT_SECURITY_LEVEL 128
 #define KT_MIN_DIGEST_LENGTH 1
+
+#define KT_BLOCK_LENGTH(security_level) \
+	(((security_level) == 128 || (security_level) == 256) ? (200 - ((security_level) / 4)) : 0)
 
 #define KT_DIGEST_API_VERSION_IS_SUPPORTED(version) (version == 3)
 
@@ -46,8 +50,8 @@ static ID _id_block_length;
 static ID _id_b;
 static ID _id_customization;
 static ID _id_customization_hex;
-static ID _id_c;
 static ID _id_ch;
+static ID _id_c;
 static ID _id_default;
 static ID _id_digest_length;
 static ID _id_d;
@@ -59,6 +63,8 @@ static ID _id_n;
 #ifdef HAVE_RB_DIGEST_MAKE_METADATA
 static ID _id_own_metadata;
 #endif
+static ID _id_s;
+static ID _id_security_level;
 static ID _id_unpack;
 
 static VALUE _Digest;
@@ -84,7 +90,13 @@ static const rb_data_type_t digest_kangarootwelve_metadata_data_type = {
 
 #define _RSTRING_PTR_U(x) (unsigned char *)RSTRING_PTR(x)
 
-static void check_digest_length(int digest_length)
+static void validate_security_level(int security_level)
+{
+	if (!(security_level == 128 || security_level == 256))
+		rb_raise(rb_eArgError, "Unrecognized security level: %d", security_level);
+}
+
+static void validate_digest_length(int digest_length)
 {
 	if (!(digest_length >= KT_MIN_DIGEST_LENGTH))
 		rb_raise(rb_eArgError, "Digest length lesser than minimum (%d): %d", KT_MIN_DIGEST_LENGTH,
@@ -93,26 +105,20 @@ static void check_digest_length(int digest_length)
 
 static VALUE hex_encode_str(VALUE str)
 {
-	int len;
-	VALUE hex;
+	int len = RSTRING_LEN(str);
+	VALUE hex = rb_str_new(0, len * 2);
 
-	len = RSTRING_LEN(str);
-	hex = rb_str_new(0, len * 2);
-	hex_encode_str_implied(_RSTRING_PTR_U(str), len, _RSTRING_PTR_U(hex));
+	hex_encode_str_implied(_RSTRING_PTR_U(str), len, _RSTRING_PTR_U(hex), FALSE);
 	return hex;
 }
 
 static VALUE hex_decode_str(VALUE str)
 {
-	int len;
-	VALUE decoded;
-
-	len = RSTRING_LEN(str);
-	decoded = rb_str_new(0, calc_hex_decoded_str_length(len));
+	int len = RSTRING_LEN(str);
+	VALUE decoded = rb_str_new(0, calc_hex_decoded_str_length(len));
 
 	if (! hex_decode_str_implied(_RSTRING_PTR_U(str), len, _RSTRING_PTR_U(decoded))) {
-		VALUE inspect = rb_inspect(str);
-		rb_raise(rb_eArgError, "Failed to decode hex string %s.", RSTRING_PTR(inspect));
+		rb_raise(rb_eArgError, "Failed to decode hex string %+"PRIsVALUE".", str);
 	}
 
 	return decoded;
@@ -120,7 +126,8 @@ static VALUE hex_decode_str(VALUE str)
 
 static int kangarootwelve_init(void *ctx)
 {
-	VALUE klass_or_instance, digest_length, digest_length_int, customization;
+	VALUE klass_or_instance, digest_length, customization, security_level;
+	int digest_length_int, security_level_int;
 
 	if (ctx == NULL)
 		rb_raise(rb_eRuntimeError, "Context pointer is NULL.");
@@ -138,16 +145,24 @@ static int kangarootwelve_init(void *ctx)
 
 	digest_length_int = FIX2INT(digest_length);
 
-	check_digest_length(digest_length_int);
+	validate_digest_length(digest_length_int);
 
 	customization = rb_funcall(klass_or_instance, _id_customization, 0);
 
 	if (TYPE(customization) != T_NIL && TYPE(customization) != T_STRING)
 		rb_raise(rb_eTypeError, "Invalid object type for a customization string.");
 
+	security_level = rb_funcall(klass_or_instance, _id_security_level, 0);
+
+	if (TYPE(security_level) != T_FIXNUM)
+		rb_raise(rb_eTypeError, "Invalid object type for security level.");
+
+	security_level_int = FIX2INT(security_level);
+
 	KT_CONTEXT_PTR(ctx)->customization = customization;
 
-	if (KangarooTwelve_Initialize(&KT_CONTEXT_PTR(ctx)->instance, digest_length_int) != 0)
+	if (KangarooTwelve_Initialize(&KT_CONTEXT_PTR(ctx)->instance, security_level_int,
+			digest_length_int) != 0)
 		rb_raise(rb_eRuntimeError, "Failed to initialize hash data instance.");
 
 	return 1;
@@ -185,23 +200,55 @@ static int kangarootwelve_finish(void *ctx, unsigned char *data)
 	}
 }
 
-static VALUE implement(VALUE name, VALUE digest_length, VALUE customization)
+static VALUE get_customization_hash_hex(VALUE customization)
 {
-	VALUE impl_class, impl_class_name, prev_digest_length, metadata_obj;
+	unsigned char digest[8];
+
+	if (KT128(_RSTRING_PTR_U(customization), RSTRING_LEN(customization), digest, 8, NULL, 0) == 0) {
+		VALUE hex = rb_str_new(0, 16);
+		hex_encode_str_implied(digest, 16, _RSTRING_PTR_U(hex), TRUE);
+		return hex;
+	} else
+		rb_raise(rb_eRuntimeError, "Error producing hash of customization string.");
+}
+
+static VALUE implement(VALUE name, VALUE security_level, VALUE digest_length, VALUE customization)
+{
+	VALUE impl_class, impl_class_name, metadata_obj;
+	VALUE block_length_final, digest_length_final, security_level_final;
 	ID impl_class_name_id, id;
-	int digest_length_int, prev_digest_length_int;
+	int block_length_int, digest_length_int, security_level_int;
 	rb_digest_metadata_t *metadata;
 
 	if (!KT_DIGEST_API_VERSION_IS_SUPPORTED(RUBY_DIGEST_API_VERSION))
 		rb_raise(rb_eRuntimeError, "Digest API version is not supported.");
 
+	switch (TYPE(security_level)) {
+	case T_NIL:
+		security_level_int = KT_DEFAULT_SECURITY_LEVEL;
+		security_level_final = INT2FIX(security_level_int);
+		break;
+	case T_FIXNUM:
+		security_level_int = FIX2INT(security_level);
+		validate_security_level(security_level_int);
+		security_level_final = security_level;
+		break;
+	default:
+		rb_raise(rb_eTypeError, "Invalid value type for security level.");
+	}
+
+	block_length_int = KT_BLOCK_LENGTH(security_level_int);
+	block_length_final = INT2FIX(block_length_int);
+
 	switch (TYPE(digest_length)) {
 	case T_NIL:
 		digest_length_int = KT_DEFAULT_DIGEST_LENGTH;
+		digest_length_final = INT2FIX(digest_length_int);
 		break;
 	case T_FIXNUM:
 		digest_length_int = FIX2INT(digest_length);
-		check_digest_length(digest_length);
+		validate_digest_length(digest_length_int);
+		digest_length_final = digest_length;
 		break;
 	default:
 		rb_raise(rb_eTypeError, "Invalid value type for digest length.");
@@ -225,16 +272,15 @@ static VALUE implement(VALUE name, VALUE digest_length, VALUE customization)
 
 		if (id == _id_auto) {
 			if (customization != Qnil) {
-				impl_class_name = hex_encode_str(customization);
+				impl_class_name = rb_sprintf("KT%d_%d_%"PRIsVALUE, security_level_int,
+						digest_length_int * 8, get_customization_hash_hex(customization));
 			} else {
-				impl_class_name = rb_sprintf("KangarooTwelve_%d", digest_length_int);
+				impl_class_name = rb_sprintf("KT%d_%d", security_level_int, digest_length_int * 8);
 			}
 
 			impl_class_name_id = rb_intern_str(impl_class_name);
 		} else {
-			VALUE symbol_inspect = rb_inspect(name);
-			rb_raise(rb_eArgError, "Invalid symbol argument for class name: %s",
-					StringValueCStr(symbol_inspect));
+			rb_raise(rb_eArgError, "Invalid symbol argument for class name: %+"PRIsVALUE, name);
 		}
 
 		break;
@@ -242,7 +288,7 @@ static VALUE implement(VALUE name, VALUE digest_length, VALUE customization)
 		id = rb_intern_str(name);
 
 		if (!rb_is_const_id(id))
-			rb_raise(rb_eArgError, "Not a valid class name: %s", StringValueCStr(name));
+			rb_raise(rb_eNameError, "Not a valid class name: %"PRIsVALUE, name);
 
 		impl_class_name = name;
 		impl_class_name_id = id;
@@ -259,28 +305,31 @@ static VALUE implement(VALUE name, VALUE digest_length, VALUE customization)
 
 			if (TYPE(impl_class) != T_CLASS) {
 				rb_raise(rb_eTypeError,
-						"Digest::%s was already defined but is not a class.",
-						StringValueCStr(impl_class_name));
+						"Digest::%"PRIsVALUE" was already defined but is not a class.",
+						impl_class_name);
 			}
 
 			if (rb_class_superclass(impl_class) != _Digest_KangarooTwelve_Impl) {
-				rb_raise(rb_eTypeError, "Digest::%s was already defined but not derived from "
-						"Digest::KangarooTwelve::Impl.", StringValueCStr(impl_class_name));
+				rb_raise(rb_eTypeError, "Digest::%"PRIsVALUE" was already defined but not derived "
+						"from Digest::KangarooTwelve::Impl.", impl_class_name);
 			}
 
-			prev_digest_length = rb_ivar_get(impl_class, _id_digest_length);
+			struct { ID id; VALUE value; } id_value_pairs[] = {
+				{ _id_security_level, security_level_final },
+				{ _id_digest_length, digest_length_final },
+				{ _id_block_length, block_length_final },
+				{ _id_customization, customization }
+			};
 
-			if (TYPE(prev_digest_length) != T_FIXNUM) {
-				rb_raise(rb_eRuntimeError, "Previous definition of Digest::%s has invalid digest "
-						"length value type.", StringValueCStr(impl_class_name));
-			}
+			for (size_t i = 0, j = sizeof(id_value_pairs) / sizeof(id_value_pairs[0]); i < j; ++i) {
+				VALUE prev = rb_ivar_get(impl_class, id_value_pairs[i].id);
 
-			prev_digest_length_int = FIX2INT(prev_digest_length);
-
-			if (prev_digest_length_int != digest_length_int) {
-				rb_raise(rb_eTypeError, "Digest::%s was already defined but has different digest "
-						"length (%d instead of %d).", StringValueCStr(impl_class_name),
-						prev_digest_length_int, digest_length_int);
+				if (!RTEST(rb_equal(prev, id_value_pairs[i].value))) {
+					rb_raise(rb_eArgError, "Digest::%"PRIsVALUE" was already defined but has a "
+							"different %s (%+"PRIsVALUE" instead of %+"PRIsVALUE").",
+							impl_class_name, rb_id2name(id_value_pairs[i].id), prev,
+							id_value_pairs[i].value);
+				}
 			}
 
 			return impl_class;
@@ -300,7 +349,7 @@ static VALUE implement(VALUE name, VALUE digest_length, VALUE customization)
 
 	metadata->api_version = RUBY_DIGEST_API_VERSION;
 	metadata->digest_len = digest_length_int;
-	metadata->block_len = KT_BLOCK_LENGTH;
+	metadata->block_len = block_length_int;
 	metadata->ctx_size = sizeof(KT_CONTEXT);
 	metadata->init_func = kangarootwelve_init;
 	metadata->update_func = kangarootwelve_update;
@@ -312,8 +361,9 @@ static VALUE implement(VALUE name, VALUE digest_length, VALUE customization)
 #else
 	rb_ivar_set(impl_class, _id_metadata, metadata_obj);
 #endif
-	rb_ivar_set(impl_class, _id_digest_length, INT2FIX(digest_length_int));
-	rb_ivar_set(impl_class, _id_block_length, INT2FIX(KT_BLOCK_LENGTH));
+	rb_ivar_set(impl_class, _id_security_level, security_level_final);
+	rb_ivar_set(impl_class, _id_digest_length, digest_length_final);
+	rb_ivar_set(impl_class, _id_block_length, block_length_final);
 	rb_ivar_set(impl_class, _id_customization, customization);
 
 	return impl_class;
@@ -347,8 +397,8 @@ static VALUE implement(VALUE name, VALUE digest_length, VALUE customization)
 /*
  * call-seq: Digest::KangarooTwelve.default -> klass
  *
- * Returns the default implementation class which has a digest length of 64
- * bytes, and doesn't have a customization string.
+ * Returns the default implementation class which has a security level of 128,
+ * digest length of 64 bytes (512 bits), and doesn't have a customization string.
  */
 static VALUE _Digest_KangarooTwelve_singleton_default(VALUE self)
 {
@@ -358,7 +408,8 @@ static VALUE _Digest_KangarooTwelve_singleton_default(VALUE self)
 		default_ = rb_ivar_get(self, _id_default);
 
 	if (NIL_P(default_)) {
-		default_ = implement(ID2SYM(_id_auto), INT2FIX(KT_DEFAULT_DIGEST_LENGTH), Qnil);
+		default_ = implement(ID2SYM(_id_auto), INT2FIX(KT_DEFAULT_SECURITY_LEVEL),
+				INT2FIX(KT_DEFAULT_DIGEST_LENGTH), Qnil);
 		rb_ivar_set(self, _id_default, default_);
 	}
 
@@ -394,6 +445,11 @@ static VALUE _Digest_KangarooTwelve_singleton_default(VALUE self)
  *   assigned to any constant, and has no name returned with Class#name,
  *   but +nil+.
  *
+ * :s, :securit_level ::
+ *   Specifies the security level.
+ *
+ *   See Digest::KangarooTwelve::DEFAULT_SECURITY_LEVEL for the default value.
+ *
  * :d, :digest_length ::
  *   Specifies the digest length.
  *
@@ -411,18 +467,24 @@ static VALUE _Digest_KangarooTwelve_singleton_default(VALUE self)
  */
 static VALUE _Digest_KangarooTwelve_singleton_implement(int argc, VALUE *argv, VALUE self)
 {
-	VALUE opts, name, digest_length, customization;
+	VALUE opts, name, security_level, digest_length, customization, customization_hex;
 
 	rb_scan_args(argc, argv, "0:", &opts);
 
 	if (NIL_P(opts)) {
 		name = ID2SYM(_id_auto);
-		digest_length = customization = Qnil;
+		security_level = digest_length = customization = Qnil;
 	} else {
 		name = rb_hash_lookup2(opts, ID2SYM(_id_n), Qundef);
 
 		if (name == Qundef)
 			name = rb_hash_lookup2(opts, ID2SYM(_id_name), ID2SYM(_id_auto));
+
+		security_level = rb_hash_lookup2(opts, ID2SYM(_id_s), Qundef);
+
+		if (security_level == Qundef)
+			security_level = rb_hash_lookup2(opts, ID2SYM(_id_security_level),
+					INT2FIX(KT_DEFAULT_SECURITY_LEVEL));
 
 		digest_length = rb_hash_lookup2(opts, ID2SYM(_id_d), Qundef);
 
@@ -434,12 +496,12 @@ static VALUE _Digest_KangarooTwelve_singleton_implement(int argc, VALUE *argv, V
 		if (customization == Qundef)
 			customization = rb_hash_lookup2(opts, ID2SYM(_id_customization), Qundef);
 
+		customization_hex = rb_hash_lookup2(opts, ID2SYM(_id_customization_hex), Qundef);
+
+		if (customization_hex == Qundef)
+			customization_hex = rb_hash_lookup2(opts, ID2SYM(_id_ch), Qundef);
+
 		if (customization == Qundef) {
-			VALUE customization_hex = rb_hash_lookup2(opts, ID2SYM(_id_customization_hex), Qundef);
-
-			if (customization_hex == Qundef)
-				customization_hex = rb_hash_lookup2(opts, ID2SYM(_id_ch), Qundef);
-
 			if (customization_hex == Qundef) {
 				customization = Qnil;
 			} else {
@@ -448,10 +510,13 @@ static VALUE _Digest_KangarooTwelve_singleton_implement(int argc, VALUE *argv, V
 
 				customization = hex_decode_str(customization_hex);
 			}
+		} else if (customization_hex != Qundef) {
+			rb_raise(rb_eArgError,
+					"Customization argument cannot be specified both as string and hex.");
 		}
 	}
 
-	return implement(name, digest_length, customization);
+	return implement(name, security_level, digest_length, customization);
 }
 
 /*
@@ -466,7 +531,7 @@ static VALUE _Digest_KangarooTwelve_singleton_implement(int argc, VALUE *argv, V
  */
 static VALUE _Digest_KangarooTwelve_singleton_implement_simple(VALUE self, VALUE digest_length)
 {
-	return implement(ID2SYM(_id_auto), digest_length, Qnil);
+	return implement(ID2SYM(_id_auto), INT2FIX(KT_DEFAULT_SECURITY_LEVEL), digest_length, Qnil);
 }
 
 /*
@@ -485,15 +550,13 @@ static VALUE _Digest_KangarooTwelve_singleton_implement_simple(VALUE self, VALUE
  */
 static VALUE _Digest_KangarooTwelve_Impl_singleton_new(VALUE self)
 {
-	ID own_metadata_id;
-
 	if (self == _Digest_KangarooTwelve_Impl)
 		rb_raise(rb_eRuntimeError, "Digest::KangarooTwelve::Impl is an abstract class.");
 
 #ifdef HAVE_RB_DIGEST_MAKE_METADATA
-	own_metadata_id = _id_own_metadata;
+	ID own_metadata_id = _id_own_metadata;
 #else
-	own_metadata_id = _id_metadata;
+	ID own_metadata_id = _id_metadata;
 #endif
 
 	if (rb_ivar_defined(self, own_metadata_id) == Qfalse ||
@@ -520,11 +583,14 @@ static VALUE _Digest_KangarooTwelve_Impl_singleton_digest_length(VALUE self)
 /*
  * call-seq: block_length -> int
  *
- * Returns 8192.
+ * Returns block length.
  */
 static VALUE _Digest_KangarooTwelve_Impl_singleton_block_length(VALUE self)
 {
-	return INT2FIX(KT_BLOCK_LENGTH);
+	if (self == _Digest_KangarooTwelve_Impl)
+		rb_raise(rb_eRuntimeError, "Digest::KangarooTwelve::Impl is an abstract class.");
+
+	return rb_ivar_get(self, _id_block_length);
 }
 
 /*
@@ -563,6 +629,19 @@ static VALUE _Digest_KangarooTwelve_Impl_singleton_customization_hex(VALUE self)
 	}
 
 	return Qnil;
+}
+
+/*
+ * call-seq: security_level -> int
+ *
+ * Returns 168 or 136 depending on the security level.
+ */
+static VALUE _Digest_KangarooTwelve_Impl_singleton_security_level(VALUE self)
+{
+	if (self == _Digest_KangarooTwelve_Impl)
+		rb_raise(rb_eRuntimeError, "Digest::KangarooTwelve::Impl is an abstract class.");
+
+	return rb_ivar_get(self, _id_security_level);
 }
 
 /*
@@ -623,6 +702,26 @@ static VALUE _Digest_KangarooTwelve_Impl_inspect(VALUE self)
 }
 
 /*
+ * call-seq: security_level -> int
+ *
+ * Returns configured security level of the implementation object.
+ */
+static VALUE _Digest_KangarooTwelve_Impl_security_level(VALUE self)
+{
+	VALUE security_level;
+
+	if (rb_ivar_defined(self, _id_security_level)) {
+		security_level = rb_ivar_get(self, _id_security_level);
+	} else {
+		VALUE klass = rb_obj_class(self);
+		security_level = rb_ivar_get(klass, _id_security_level);
+		rb_ivar_set(self, _id_security_level, security_level);
+	}
+
+	return security_level;
+}
+
+/*
  * Init
  */
 
@@ -650,6 +749,8 @@ void Init_kangarootwelve(void)
 #ifdef HAVE_RB_DIGEST_MAKE_METADATA
 	DEFINE_ID(own_metadata)
 #endif
+	DEFINE_ID(s)
+	DEFINE_ID(security_level)
 	DEFINE_ID(unpack)
 
 	rb_require("digest");
@@ -688,12 +789,21 @@ void Init_kangarootwelve(void)
 			_Digest_KangarooTwelve_singleton_implement_simple, 1);
 
 	/*
-	 * Document-const: Digest::KangarooTwelve::BLOCK_LENGTH
+	 * Document-const: Digest::KangarooTwelve::CHUNK_SIZE
 	 *
 	 * 8192 bytes
 	 */
 
-	rb_define_const(_Digest_KangarooTwelve, "BLOCK_LENGTH", INT2FIX(KT_BLOCK_LENGTH));
+	rb_define_const(_Digest_KangarooTwelve, "CHUNK_SIZE", INT2FIX(KT_CHUNK_SIZE));
+
+	/*
+	 * Document-const: Digest::KangarooTwelve::DEFAULT_SECURITY_LEVEL
+	 *
+	 * 128 bits
+	 */
+
+	rb_define_const(_Digest_KangarooTwelve, "DEFAULT_SECURITY_LEVEL",
+			INT2FIX(KT_DEFAULT_SECURITY_LEVEL));
 
 	/*
 	 * Document-const: Digest::KangarooTwelve::DEFAULT_DIGEST_LENGTH
@@ -721,6 +831,8 @@ void Init_kangarootwelve(void)
 			_Digest_KangarooTwelve_Impl_singleton_customization, 0);
 	rb_define_singleton_method(_Digest_KangarooTwelve_Impl, "customization_hex",
 			_Digest_KangarooTwelve_Impl_singleton_customization_hex, 0);
+	rb_define_singleton_method(_Digest_KangarooTwelve_Impl, "security_level",
+			_Digest_KangarooTwelve_Impl_singleton_security_level, 0);
 
 	rb_define_method(_Digest_KangarooTwelve_Impl, "customization",
 			_Digest_KangarooTwelve_Impl_customization, 0);
@@ -728,6 +840,8 @@ void Init_kangarootwelve(void)
 			_Digest_KangarooTwelve_Impl_customization_hex, 0);
 	rb_define_method(_Digest_KangarooTwelve_Impl, "inspect",
 			_Digest_KangarooTwelve_Impl_inspect, 0);
+	rb_define_method(_Digest_KangarooTwelve_Impl, "security_level",
+			_Digest_KangarooTwelve_Impl_security_level, 0);
 
 	/*
 	 * Document-class: Digest::KangarooTwelve::Metadata
@@ -740,6 +854,20 @@ void Init_kangarootwelve(void)
 			rb_cObject);
 
 	rb_undef_alloc_func(_Digest_KangarooTwelve_Metadata);
+
+	/*
+	 * Document-class: Digest::KangarooTwelve::K12_256 < Digest::KangarooTwelve::Impl
+	 *
+	 * Implementation of K12-256
+	 */
+	implement(rb_str_new_literal("K12_256"), INT2FIX(128), INT2FIX(256 / 8), Qnil);
+
+	/*
+	 * Document-class: Digest::KangarooTwelve::K12_512 < Digest::KangarooTwelve::Impl
+	 *
+	 * Implementation of K12-512
+	 */
+	implement(rb_str_new_literal("K12_512"), INT2FIX(256), INT2FIX(512 / 8), Qnil);
 
 	rb_require("digest/kangarootwelve/version");
 }
