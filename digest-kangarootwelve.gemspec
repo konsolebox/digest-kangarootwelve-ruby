@@ -16,6 +16,13 @@ Gem::Specification.new do |spec|
   spec.homepage     = 'https://github.com/konsolebox/digest-kangarootwelve-ruby'
   spec.license      = 'MIT'
   spec.required_ruby_version = '>= 2.2'
+  spec.metadata = {
+    'bug_tracker_uri'       => "#{spec.homepage}/issues",
+    'documentation_uri'     => 'https://gemdocs.org',
+    'homepage_uri'          => spec.homepage,
+    'source_code_uri'       => spec.homepage,
+    'rubygems_mfa_required' => 'true'
+  }
   spec.files = %w[
     .yardopts
     Gemfile
