@@ -6,8 +6,6 @@ require 'singleton'
 
 autoload :Nokogiri, 'nokogiri'
 
-# Provides the 'import_xkcp_files' task
-#
 class ImportXKCPFilesTask < Rake::TaskLib
   include Singleton
 
