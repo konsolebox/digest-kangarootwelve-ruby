@@ -24,6 +24,7 @@ class ImportXKCPFilesTask < Rake::TaskLib
     define
   end
 
+private
   def define
     desc 'Import needed XKCP files and prepare target directories'
     task import_xkcp_files: ['XKCP/Makefile.build', :clean] do
@@ -31,7 +32,6 @@ class ImportXKCPFilesTask < Rake::TaskLib
     end
   end
 
-private
   def xml_node_to_hash(node)
     result = node.attribute_nodes.each_with_object({}) do |attr, hash|
       hash["@#{attr.name}"] = attr.value

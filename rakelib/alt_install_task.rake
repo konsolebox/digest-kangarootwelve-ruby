@@ -35,6 +35,7 @@ class AltInstallTask < Rake::TaskLib
     define
   end
 
+private
   def define
     %i[install install:local].each do |name|
       task(name).clear.enhance([:build]){ |task| execute_task(task) }
@@ -42,7 +43,6 @@ class AltInstallTask < Rake::TaskLib
     end
   end
 
-private
   def pkg_dir
     @pkg_dir ||= File.join(Bundler::GemHelper.instance.base, 'pkg')
   end
