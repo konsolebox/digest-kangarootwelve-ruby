@@ -16,9 +16,9 @@
  *
  * Length of `dest[]` is implied to be twice of `len`.
  */
-static void hex_encode_str_implied(const unsigned char *src, size_t len, unsigned char *dest)
+static void hex_encode_str_implied(const unsigned char *src, size_t len, unsigned char *dest, int upcase)
 {
-	static const unsigned char table[] = "0123456789abcdef";
+	const char *table = upcase ? "0123456789ABCDEF" : "0123456789abcdef";
 
 	for (; len > 0; --len) {
 		unsigned char c = *src++;
