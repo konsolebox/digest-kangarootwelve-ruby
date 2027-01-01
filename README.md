@@ -16,10 +16,14 @@ XKCP provides multiple targets for different architecture-dependent builds.
 
 This gem can be configured to compile differently based on the target specified.
 
-The current target implementations are `armv6`, `armv6m`, `armv7a`, `armv7m`,
-`armv8a`, `avr8`, `avx`, `avx2`, `avx2noasm`, `avx512`, `avx512noasm`,
-`compact`, `generic32`, `generic32lc`, `generic64`, `generic64lc`,  `ssse3`, and
-`xop`, with `compact` being the default target.
+The current target implementations are `aarch64`, `armv6m`, `armv6`, `armv7a`,
+`armv7m`, `armv8ahybrid`, `armv8asha3x4`, `armv8asha3`, `armv8a`, `avr8`,
+`avx2noasm`, `avx2`, `avx512noasm`, `avx512`, `avx`, `compact`, `generic32lc`,
+`generic32`, `generic64lc`, `generic64`, `ssse3`, `x86-64`, `xop`,  with
+`compact` being the default target.
+
+The `aarch64` and `x86-64` targets are fat targets that dynamically dispatch the
+fastest available implementation based on detected CPU instruction sets.
 
 Details on what architectures these targets support are provided in the
 [README.markdown](https://github.com/XKCP/XKCP/blob/master/README.markdown) file
@@ -152,7 +156,34 @@ so please test the resulting runtime thoroughly.
     => "dc1fd53f85402e2b34fa92bd87593dd9c3fe6cc49d9db6c05dc0cf26c6a7e03f"
 
     Digest::KangarooTwelve.default
-    => Digest::KangarooTwelve_64
+    => Digest::KT128_512
+
+    Digest::K12_256.hexdigest("def")
+    => "74293fe6eb9c16f973861be24317ee484e14741e901831e07ec742211ed65dbe"
+
+    Digest::K12_512.hexdigest("123")
+    => "b215e1af174f49b7b769f54c0329f4e1b627cc20f9343c6f5890106a444bc7b7b23cd2015e8da53b91145a3cd448687870b89089529c67ae6c8e3853045419ac"
+
+    Digest::KangarooTwelve.implement(security_level: 256)
+    => Digest::KT256_512
+
+    Digest::KT256_512.hexdigest("456")
+    => "56c56559350b150015a1483f672277e946e24fe57d78c81572eb39ead03b738abc714c8c6bcfec15d5607b6858ec00aeac594eb349790f4186f90b5542b75c55"
+
+    Digest::KT256_512.security_level
+    => 256
+
+    Digest::KT256_512.block_length
+    => 136
+
+    Digest::KT256_512.digest_length
+    => 64
+
+    Digest::KangarooTwelve::DEFAULT_SECURITY_LEVEL
+    => 128
+
+    Digest::KangarooTwelve::DEFAULT_DIGEST_LENGTH
+    => 64
 
 ## Details
 
@@ -164,6 +195,17 @@ based on `Digest::Base`.
 For details on how to use these methods, please examine the comments in
 `ext/digest/kangarootwelve/ext.c`, or run `ri` with
 `ri 'Digest::KangarooTwelve'`, or `ri 'Digest::KangarooTwelve::<method_name>'`.
+
+## New Features Starting 1.0.0 Along With Breaking Changes
+
+- Implementing classes can now be implemented with a security level of 256
+- Digest::K12_256 and Digest::K12_512 are implementation classes for the k12-256
+  and k12-512 algorithms repectively.  They're implemented by default.
+- Automatically generated names of classes are now in the form of
+  KT<security_level>_<digest_length_in_bits>[_<customization_str_hash>]
+- BLOCK_LENGTH constant is removed and CHUNK_SIZE is added instead.  8192 being
+  the supposed block length was wrong.  It's the chunk size.
+- block_length now returns 168 or 136 depending on security level; not 8192
 
 ## API Documentation
 
