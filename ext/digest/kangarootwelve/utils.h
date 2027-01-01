@@ -8,6 +8,8 @@
 #ifndef UTILS_H
 #define UTILS_H
 
+#include <stddef.h>
+
 /*
  * A simplified hex encoder based on Yannuth's answer in StackOverflow
  * (https://stackoverflow.com/a/17147874/445221).
