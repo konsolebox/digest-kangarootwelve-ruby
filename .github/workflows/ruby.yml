@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        ruby-version: ['3.3', '3.4', '4.0']
+        ruby-version: ['3.4', '4.0', '4.1']
         os: [ubuntu-26.04, ubuntu-26.04-arm, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
